@@ -42,7 +42,7 @@
     <div id="match-list"></div>
     <section class="card">
       <h2>選手名簿</h2>
-      <button id="roster-btn2" class="wide">名前・背番号を編集</button>
+      <button id="roster-btn2" class="wide">名前・背番号・リベロを編集</button>
     </section>
     <section class="card">
       <h2>バックアップ</h2>
@@ -89,7 +89,7 @@
           <b>① 選手</b>
           <div class="colbtns">
             <button id="lineup-btn" class="sm">配置</button>
-            <button id="sub-btn" class="sm">交代</button>
+            <button id="sub-btn" class="sm">交代・L</button>
             <button id="roster-btn" class="sm">名簿</button>
             <button id="keep-btn" class="sm">連続 OFF</button>
           </div>
@@ -167,7 +167,7 @@
     </main>
   </div>
 
-  <!-- ローテーション -->
+  <!-- ローテーション・開始配置 -->
   <dialog id="rot-dlg">
     <h2>ローテーション（このセット）</h2>
     <div id="rot-steps" class="rsteps"></div>
@@ -178,7 +178,7 @@
       <button id="rot-fwd">進める ▶</button>
     </div>
     <details>
-      <summary>セット開始時の配置・設定</summary>
+      <summary>セット開始時の配置・自動リベロ設定</summary>
       <div class="row">
         <label>開始ローテ
           <select id="rot-init">
@@ -193,7 +193,24 @@
           </select>
         </label>
       </div>
-      <p class="mu">開始時の6人を、コート図と同じ並びで入れます</p>
+      <div class="lib-opts">
+        <label class="chk-inline">
+          <input type="checkbox" id="lib-init-auto" checked> 自動でリベロと入れ替える
+        </label>
+        <label>pos1（サーブ順）での動き
+          <select id="lib-init-pos1">
+            <option value="standard">標準（自サーブは元選手 / 相手サーブはL）</option>
+            <option value="backonly">後衛6・5のみL（pos1は常に元選手）</option>
+            <option value="libserve">常にL（リベロもサーブを打つ）</option>
+          </select>
+        </label>
+      </div>
+      <p id="lib-init-note" class="mu"></p>
+      <div id="lib-init-nolib" class="nolib" hidden>
+        <span>名簿で「L」にチェックを入れた選手がいません。</span>
+        <button id="lib-init-roster" class="sm">名簿を開く</button>
+      </div>
+      <p class="mu">開始時の6人と、それぞれに入る担当リベロを選びます</p>
       <div id="lineup" class="lineup"></div>
     </details>
     <button id="rot-close" class="primary wide" style="margin-top:10px">閉じる</button>
@@ -208,6 +225,7 @@
         <option value="num">背番号を大きく</option>
       </select>
     </label>
+    <p class="mu">リベロの選手は右の「L」にチェックを入れてください。</p>
     <div id="roster-list" class="rlist"></div>
     <button id="roster-add" class="wide">＋ 選手を追加</button>
     <button id="roster-close" class="primary wide" style="margin-top:10px">閉じる</button>
@@ -216,7 +234,7 @@
   <!-- 履歴 -->
   <dialog id="hist-dlg">
     <h2 id="hist-title"></h2>
-    <p class="mu">✕ を押すと、その1件だけを削除します。スコアとローテは自動で計算し直します。</p>
+    <p class="mu">✕ を押すと、その1件だけを削除します。スコア・ローテ・リベロは自動で計算し直します。</p>
     <div id="hist-list" class="hlist"></div>
     <button id="hist-close" class="primary wide" style="margin-top:10px">閉じる</button>
   </dialog>
@@ -276,17 +294,64 @@
     <button id="end-stay" class="wide" style="margin-top:8px">このセットを続ける</button>
   </dialog>
 
-  <!-- 選手交代・リベロ -->
+  <!-- 選手交代・リベロ設定 -->
   <dialog id="sub-dlg">
     <h2>選手交代・リベロ</h2>
-    <div id="sub-libero-quick"></div>
-    <p class="mu" id="sub-guide">① コートから出る選手を選んでください</p>
-    <div id="sub-court" class="rcourt"></div>
-    <b style="font-size:13px; color:var(--mu)">② ベンチから入る選手</b>
-    <div id="sub-bench" class="sub-bench"></div>
-    <button id="sub-close" class="primary wide" style="margin-top:12px">閉じる</button>
+    <div class="dtabs">
+      <button id="sub-tab-sub" class="on">選手交代</button>
+      <button id="sub-tab-lib">リベロ設定</button>
+    </div>
+
+    <!-- タブ1：通常の交代・一時L交代 -->
+    <div id="sub-pane-sub">
+      <div id="sub-libero-quick"></div>
+      <p class="mu" id="sub-guide">① コートから出る選手をタップしてください</p>
+      <div id="sub-court" class="rcourt"></div>
+      <label id="sub-transfer-wrap" class="chk-inline" hidden>
+        <input type="checkbox" id="sub-transfer" checked> リベロ担当も交代先の選手に引き継ぐ
+      </label>
+      <b style="font-size:13px; color:var(--mu)">② ベンチから入る選手</b>
+      <div id="sub-bench" class="sub-bench"></div>
+      <p class="mu" style="margin-top:8px">※ 試合途中から「どのリベロか」「誰のリベロか」を切り替えたいときは上の「リベロ設定」タブを使います。</p>
+    </div>
+
+    <!-- タブ2：リベロの割り当て・途中変更 -->
+    <div id="sub-pane-lib" hidden>
+      <div class="lib-opts">
+        <label class="chk-inline">
+          <input type="checkbox" id="lib-auto"> 自動でリベロと入れ替える
+        </label>
+        <label>pos1（サーブ順）での動き
+          <select id="lib-pos1">
+            <option value="standard">標準（自サーブは元選手 / 相手サーブはL）</option>
+            <option value="backonly">後衛6・5のみL（pos1は常に元選手）</option>
+            <option value="libserve">常にL（リベロもサーブを打つ）</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="lib-no-libero" class="nolib" hidden>
+        <span>名簿で「L」にチェックを入れた選手がいません。</span>
+        <button id="lib-open-roster" class="sm">名簿を開く</button>
+      </div>
+
+      <div id="lib-swap-box" class="swap-box" hidden></div>
+
+      <b style="font-size:13px; color:var(--mu)">コート上の選手ごとの担当リベロ</b>
+      <div id="lib-court-assign" class="lib-grid"></div>
+
+      <details id="lib-bench-details" style="margin-top:8px">
+        <summary>ベンチの選手にも割り当てる</summary>
+        <div id="lib-bench-assign" class="lib-bench-list"></div>
+      </details>
+
+      <button id="lib-apply" class="primary wide" style="margin-top:10px">この時点から反映</button>
+    </div>
+
+    <button id="sub-close" class="wide" style="margin-top:10px">閉じる</button>
   </dialog>
 
   <script src="app.js"></script>
 </body>
+</html>
 </html>
