@@ -89,6 +89,7 @@
           <b>① 選手</b>
           <div class="colbtns">
             <button id="lineup-btn" class="sm">配置</button>
+            <button id="sub-btn" class="sm">交代</button>
             <button id="roster-btn" class="sm">名簿</button>
             <button id="keep-btn" class="sm">連続 OFF</button>
           </div>
@@ -273,6 +274,17 @@
     <p id="end-msg" class="mu" style="text-align:center"></p>
     <button id="end-next" class="primary wide"></button>
     <button id="end-stay" class="wide" style="margin-top:8px">このセットを続ける</button>
+  </dialog>
+
+  <!-- 選手交代・リベロ -->
+  <dialog id="sub-dlg">
+    <h2>選手交代・リベロ</h2>
+    <div id="sub-libero-quick"></div>
+    <p class="mu" id="sub-guide">① コートから出る選手を選んでください</p>
+    <div id="sub-court" class="rcourt"></div>
+    <b style="font-size:13px; color:var(--mu)">② ベンチから入る選手</b>
+    <div id="sub-bench" class="sub-bench"></div>
+    <button id="sub-close" class="primary wide" style="margin-top:12px">閉じる</button>
   </dialog>
 
   <script src="app.js"></script>

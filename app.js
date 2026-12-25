@@ -117,7 +117,7 @@ function applyMode() {
   $("tab-rec").classList.toggle("nocourt", !mode.course);
 }
 
-/* ===================== 名簿（名前と背番号） ===================== */
+/* ===================== 名簿（名前と背番号・リベロ） ===================== */
 // idは、最初の12人は 1〜12（昔の記録と同じ）、追加した選手は "p..." の文字列
 function rosterEntry(id) {
   return data.roster.find(e => String(e.id) === String(id));
@@ -177,6 +177,14 @@ function renderRoster() {
     nm.value = en.name || "";
     nm.oninput = () => { en.name = nm.value.trim(); save(); };
 
+    const libLbl = document.createElement("label");
+    libLbl.className = "libchk";
+    const libChk = document.createElement("input");
+    libChk.type = "checkbox";
+    libChk.checked = !!en.libero;
+    libChk.onchange = () => { en.libero = libChk.checked; save(); };
+    libLbl.append(libChk, "L");
+
     const del = document.createElement("button");
     del.className = "sm";
     del.textContent = "✕";
@@ -192,13 +200,13 @@ function renderRoster() {
       renderRoster();
     };
 
-    row.append(num, nm, del);
+    row.append(num, nm, libLbl, del);
     box.appendChild(row);
   });
 }
 
 $("roster-add").onclick = () => {
-  data.roster.push({ id: "p" + Date.now(), num: "", name: "" });
+  data.roster.push({ id: "p" + Date.now(), num: "", name: "", libero: false });
   save();
   renderRoster();
   const last = $("roster-list").lastChild;
@@ -287,7 +295,7 @@ function eventsOfSet(s) { return eventsOf(cur, s); }
 function pointWinner(e) {
   if (e.result === "kill" && e.action !== "receive") return "us";
   if (e.result === "miss") return "them";
-  return null;                   // 得点にならない記録（継続・パス評価・ローテ調整）
+  return null;                   // 得点にならない記録（継続・パス評価・ローテ調整・交代）
 }
 
 function calcScore(events) {
@@ -383,8 +391,8 @@ function checkSetEnd() {
   const sc = setCount(cur);
   const mw = matchWinner(cur);
   $("end-title").textContent = mw
-    ? "試合終了　" + (mw === "us" ? "勝ち" : "負け")
-    : "第" + cur.set + "セット終了　" + (w === "us" ? "取った" : "取られた");
+    ? "試合終了 " + (mw === "us" ? "勝ち" : "負け")
+    : "第" + cur.set + "セット終了 " + (w === "us" ? "取った" : "取られた");
   $("end-score").textContent = u + " - " + t;
   $("end-score").className = "score big " + w;
   $("end-msg").textContent = "セットカウント " + sc[0] + "-" + sc[1];
@@ -424,14 +432,14 @@ $("m-opp").oninput = saveMatchCfg;
 $("m-close").onclick = () => $("match-dlg").close();
 
 /* ===================== 一覧画面 ===================== */
-// 試合のセットごとのスコアを「25-20 / 18-25　勝ち 2-0」の形で返す
+// 試合のセットごとのスコアを「25-20 / 18-25 勝ち 2-0」の形で返す
 function matchSummary(m) {
   const sets = [...new Set(m.events.map(e => e.set || 1))].sort((a, b) => a - b);
   let txt = sets.map(s => calcScore(eventsOf(m, s)).join("-")).join(" / ");
   const w = matchWinner(m);
   if (w) {
     const sc = setCount(m);
-    txt += "　" + (w === "us" ? "勝ち" : "負け") + " " + sc[0] + "-" + sc[1];
+    txt += " " + (w === "us" ? "勝ち" : "負け") + " " + sc[0] + "-" + sc[1];
   }
   return txt;
 }
@@ -499,7 +507,7 @@ function openLineup() {
 }
 $("lineup-btn").onclick = openLineup;
 
-// 選手ボタン1つを作る（名前・背番号の表示は設定に従う）
+// 選手ボタン1つを作る（名前・背番号・リベロの表示は設定に従う）
 function playerBtn(en) {
   const nameFirst = data.pref === "name";
   const b = document.createElement("button");
@@ -508,7 +516,7 @@ function playerBtn(en) {
 
   const m = document.createElement("span");
   m.className = "pm";
-  m.textContent = main || "?";
+  m.textContent = (en.libero ? "[L] " : "") + (main || "?");
   b.appendChild(m);
   if (sub) {
     const s = document.createElement("span");
@@ -516,6 +524,7 @@ function playerBtn(en) {
     s.textContent = nameFirst ? "#" + sub : sub;
     b.appendChild(s);
   }
+  if (en.libero) b.classList.add("lib");
   if (en.id === selPlayer) b.classList.add("sel");
   b.onclick = () => { selPlayer = en.id; renderPlayers(); };
   return b;
@@ -600,7 +609,7 @@ function record(action, r) {
   redoStack = [];
   const rotAfter = replay(cur.set).rot;
   toast(pname(selPlayer) + " " + ACTIONS[action] + " " + label(action, r) +
-        (rotAfter !== rotBefore ? "　🔄ローテ" + rotAfter : ""));
+        (rotAfter !== rotBefore ? " 🔄ローテ" + rotAfter : ""));
   if (!keep) selPlayer = null;
   selPt = null;                              // 記録したらボール位置をクリア
   afterChange();
@@ -613,7 +622,7 @@ function addTeam(result) {
   redoStack = [];
   const rotAfter = replay(cur.set).rot;
   toast((result === "kill" ? "チーム 得点" : "チーム 失点") +
-        (rotAfter !== rotBefore ? "　🔄ローテ" + rotAfter : ""));
+        (rotAfter !== rotBefore ? " 🔄ローテ" + rotAfter : ""));
   afterChange();
 }
 $("team-win").onclick = () => addTeam("kill");
@@ -674,6 +683,10 @@ function renderHist() {
 /* ===================== 直近の記録 ===================== */
 function logText(e) {            // HTML用（色つき）
   if (e.action === "rot") return "ローテ " + (e.delta > 0 ? "＋1" : "−1");
+  if (e.action === "sub") {
+    return (e.libero ? "<span class='lib-badge'>L交代</span>" : "交代 ") +
+           esc(pname(e.out)) + " → " + esc(pname(e.in));
+  }
   if (e.action === "team") {
     return "チーム <span class='" + (e.result === "kill" ? "k" : "e") + "'>" +
            (e.result === "kill" ? "得点" : "失点") + "</span>";
@@ -685,6 +698,7 @@ function logText(e) {            // HTML用（色つき）
 
 function logPlain(e) {           // メッセージ用（文字だけ）
   if (e.action === "rot") return "ローテ " + (e.delta > 0 ? "＋1" : "−1");
+  if (e.action === "sub") return (e.libero ? "L交代 " : "交代 ") + pname(e.out) + "→" + pname(e.in);
   if (e.action === "team") return "チーム " + (e.result === "kill" ? "得点" : "失点");
   return pname(e.player) + " " + ACTIONS[e.action] + " " + label(e.action, e.result);
 }
@@ -696,7 +710,7 @@ function showLog() {
     : "<div class='none'>まだ記録がありません</div>";
 }
 
-/* ===================== ローテーション ===================== */
+/* ===================== ローテーション・選手交代再生 ===================== */
 function getInit(s) {
   return (cur.setInit && cur.setInit[s]) || { rot: 1, serve: "us" };
 }
@@ -706,34 +720,79 @@ function ensureInit(s) {
   return cur.setInit[s];
 }
 
-// セットの初期状態から記録を順に再生して、今の状態と「各得点が入ったときの状態」を作る
+// セットの初期状態から記録を順に再生し、現在のローテ・サーブ権・コート上の6人を求める
 function replay(setNo) {
   const init = getInit(setNo);
   let rot = init.rot, serve = init.serve;
   const pts = [];
+  // court はインデックス 0〜5 がポジション 1〜6 に対応
+  let court = init.lineup ? init.lineup.slice() : null;
+  const liberoMap = {};          // { リベロid: 元の選手id }
+
+  // 時計回りに1つローテートし、リベロが前衛(pos2,3,4)に入ったら自動で元の選手に戻す
+  function rotateCourt() {
+    if (!court) return;
+    court.push(court.shift());
+    [1, 2, 3].forEach(idx => {   // idx 1,2,3 = ポジション 2,3,4（前衛）
+      const pid = court[idx];
+      if (pid && liberoMap[String(pid)] !== undefined) {
+        court[idx] = liberoMap[String(pid)];
+        delete liberoMap[String(pid)];
+      }
+    });
+  }
+
   eventsOfSet(setNo).forEach(e => {
-    if (e.action === "rot") {                    // 手動でローテを動かした記録
-      rot = ((rot - 1 + e.delta + 6) % 6) + 1;   // 1〜6の範囲で巻き戻る
+    if (e.action === "rot") {
+      rot = ((rot - 1 + e.delta + 6) % 6) + 1;
+      if (court) {
+        const steps = (e.delta + 6) % 6;
+        for (let i = 0; i < steps; i++) rotateCourt();
+      }
+      return;
+    }
+    if (e.action === "sub") {
+      if (court) {
+        const idx = court.findIndex(id => String(id) === String(e.out));
+        if (idx >= 0) court[idx] = e.in;
+      }
+      if (e.libero) {
+        const outEn = rosterEntry(e.out);
+        const inEn = rosterEntry(e.in);
+        if (outEn && outEn.libero && inEn && inEn.libero) {
+          // リベロ同士の交代：元の選手の紐付けを引き継ぐ
+          liberoMap[String(e.in)] = liberoMap[String(e.out)];
+          delete liberoMap[String(e.out)];
+        } else if (inEn && inEn.libero) {
+          // リベロIN：元の選手を記憶
+          liberoMap[String(e.in)] = e.out;
+        } else {
+          // リベロOUT：元の選手に戻った
+          delete liberoMap[String(e.out)];
+        }
+      }
       return;
     }
     const w = pointWinner(e);
     if (w === null) return;
     pts.push({ rot: rot, serve: serve, winner: w });
-    if (w === "us" && serve === "them") rot = (rot % 6) + 1;   // サーブ権を取ったら回る
+    if (w === "us" && serve === "them") {
+      rot = (rot % 6) + 1;
+      rotateCourt();
+    }
     serve = w;
   });
-  return { rot: rot, serve: serve, pts: pts };
+
+  return { rot: rot, serve: serve, pts: pts, court: court, liberoMap: liberoMap };
 }
 
-// 今、各ポジションにいる選手のidを返す。配置が未設定なら null。
-// 開始時の配置(lineup)を、ローテが進んだ分だけずらして求める。
+// 今、各ポジションにいる選手のidを返す。配置が未設定なら null
 function onCourt(setNo) {
-  const init = getInit(setNo);
-  if (!init.lineup) return null;
-  const shift = (replay(setNo).rot - init.rot + 6) % 6;
+  const st = replay(setNo);
+  if (!st.court) return null;
   const res = {};
   for (let pos = 1; pos <= 6; pos++) {
-    res[pos] = init.lineup[(pos - 1 + shift) % 6];   // 0 は未設定
+    res[pos] = st.court[pos - 1];
   }
   return res;
 }
@@ -784,7 +843,7 @@ function renderRotDialog() {
 function showRot() {
   const st = replay(cur.set);
   const chip = $("rot-now");
-  chip.textContent = "R" + st.rot + "　" + (st.serve === "us" ? "● 自サーブ" : "○ 相手サーブ");
+  chip.textContent = "R" + st.rot + " " + (st.serve === "us" ? "● 自サーブ" : "○ 相手サーブ");
   chip.className = "chip " + st.serve;       // us なら緑、them なら赤
   renderRotDialog();
 }
@@ -810,6 +869,109 @@ function adjustRot(delta) {
 }
 $("rot-back").onclick = () => adjustRot(-1);
 $("rot-fwd").onclick = () => adjustRot(1);
+
+/* ===================== 選手交代・リベロ操作 ===================== */
+let subOutId = null;
+
+function commitSub(outId, inId, isLibero) {
+  cur.events.push({
+    player: inId, out: outId, in: inId, libero: !!isLibero,
+    action: "sub", set: cur.set, time: Date.now()
+  });
+  redoStack = [];
+  if (selPlayer !== null && String(selPlayer) === String(outId)) {
+    selPlayer = inId;
+  }
+  $("sub-dlg").close();
+  toast((isLibero ? "L交代：" : "交代：") + pname(outId) + " → " + pname(inId));
+  afterChange(false);
+}
+
+function renderSubDialog() {
+  const st = replay(cur.set);
+  const oc = onCourt(cur.set);
+  const onIds = new Set(POS_ORDER.map(p => String(oc[p])).filter(v => v !== "0"));
+
+  // リベロがコートにいる場合、ワンタップで元の選手に戻すボタンを出す
+  const quick = $("sub-libero-quick");
+  quick.innerHTML = "";
+  Object.keys(st.liberoMap).forEach(libId => {
+    const origId = st.liberoMap[libId];
+    const btn = document.createElement("button");
+    btn.className = "wide quick-lib";
+    btn.textContent = `↩ リベロ（${pname(libId)}）を元の選手（${pname(origId)}）に戻す`;
+    btn.onclick = () => commitSub(rosterEntry(libId).id, origId, true);
+    quick.appendChild(btn);
+  });
+
+  // ① コート上の6人
+  const cBox = $("sub-court");
+  cBox.innerHTML = '<div class="net">ネット</div>';
+  POS_ORDER.forEach(pos => {
+    const pid = oc[pos];
+    const en = rosterEntry(pid);
+    const b = document.createElement("button");
+    if (!en) {
+      b.disabled = true;
+      b.innerHTML = `<small>${pos}</small><b>-</b>`;
+    } else {
+      if (String(subOutId) === String(en.id)) b.classList.add("sel");
+      b.innerHTML = `<small>${pos}</small><b>${esc(pname(en.id))}</b>`;
+      b.onclick = () => { subOutId = en.id; renderSubDialog(); };
+    }
+    cBox.appendChild(b);
+  });
+
+  // 選択されたコート選手のポジション（後衛 5, 6, 1 かどうか）
+  const outPos = subOutId ? POS_ORDER.find(p => String(oc[p]) === String(subOutId)) : null;
+  const isBackRow = [5, 6, 1].includes(outPos);
+  const outEn = subOutId ? rosterEntry(subOutId) : null;
+
+  $("sub-guide").textContent = !outEn
+    ? "① コートから出る選手をタップしてください"
+    : `選択中：ポジション${outPos} ${pname(outEn.id)}（ベンチから入る選手を選択）`;
+
+  // ② ベンチの選手
+  const bBox = $("sub-bench");
+  bBox.innerHTML = "";
+  const benchPlayers = data.roster.filter(en => !onIds.has(String(en.id)));
+  if (benchPlayers.length === 0) {
+    bBox.textContent = "ベンチに控え選手がいません";
+    return;
+  }
+
+  benchPlayers.forEach(en => {
+    const b = document.createElement("button");
+    b.textContent = (en.libero ? "[L] " : "") + pname(en.id);
+    if (en.libero) b.classList.add("lib");
+
+    // リベロは後衛(5,6,1)としか交代できない。また、リベロが下がるときは元の選手か別リベロと交代
+    const canSub = !!outEn && (
+      (!en.libero && !(outEn && outEn.libero)) ||
+      (en.libero && isBackRow) ||
+      (outEn && outEn.libero && (en.libero || String(st.liberoMap[String(outEn.id)]) === String(en.id)))
+    );
+    b.disabled = !canSub;
+    b.onclick = () => {
+      const isLib = !!(en.libero || (outEn && outEn.libero));
+      commitSub(outEn.id, en.id, isLib);
+    };
+    bBox.appendChild(b);
+  });
+}
+
+$("sub-btn").onclick = () => {
+  const oc = onCourt(cur.set);
+  if (!oc || !POS_ORDER.some(p => rosterEntry(oc[p]))) {
+    toast("先に「配置」からスタートの6人を設定してください");
+    openLineup();
+    return;
+  }
+  subOutId = null;
+  renderSubDialog();
+  $("sub-dlg").showModal();
+};
+$("sub-close").onclick = () => $("sub-dlg").close();
 
 function showRotStats() {
   const sets = statSet === 0
@@ -889,7 +1051,7 @@ function showCourtMap() {
 
   // 凡例：プレーに合わせて、色の意味を変える
   $("legend").innerHTML = RESULT_KEYS[mapAction]
-    .map(r => `<span style="color:${COLOR[r]}">●</span>${label(mapAction, r)}`).join("　");
+    .map(r => `<span style="color:${COLOR[r]}">●</span>${label(mapAction, r)}`).join(" ");
 }
 $("map-action").onchange = () => { mapAction = $("map-action").value; showCourtMap(); };
 $("map-player").onchange = () => { mapPlayer = $("map-player").value; showCourtMap(); };
@@ -1030,7 +1192,7 @@ $("csv-summary").onclick = () => {
 
 $("csv-events").onclick = () => {
   const rows = [["日付", "相手", "セット", "背番号", "名前", "プレー", "結果", "コースX", "コースY"]];
-  cur.events.filter(e => e.action !== "rot").forEach(e => {
+  cur.events.filter(e => e.action !== "rot" && e.action !== "sub").forEach(e => {
     const isTeam = e.action === "team";
     const en = (!isTeam && rosterEntry(e.player)) || {};
     rows.push([cur.date, cur.opponent, e.set || 1, en.num || "", en.name || "",
@@ -1070,6 +1232,7 @@ $("restore-file").onchange = e => {
           else {
             if (!ex.name && en.name) ex.name = en.name;
             if (!ex.num && en.num) ex.num = en.num;
+            if (en.libero) ex.libero = true;
           }
         });
       }

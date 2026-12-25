@@ -340,7 +340,7 @@ details summary { font-weight: 700; min-height: 44px; display: flex; align-items
 
 /* 名簿 */
 .rlist { margin: 8px 0; }
-.rrow { display: grid; grid-template-columns: 90px 1fr 44px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.rrow { display: grid; grid-template-columns: 74px 1fr auto 44px; gap: 6px; align-items: center; margin-bottom: 6px; }
 .rrow input { margin: 0; }
 
 /* 履歴 */
@@ -361,3 +361,34 @@ th { color: var(--mu); font-weight: 600; }
 tr.tot td { font-weight: 800; background: var(--bg); }
 .legend { text-align: center; font-size: 14px; }
 .k { color: var(--ok); } .c { color: var(--ct); } .o { color: #e67700; } .e { color: var(--ng); }
+
+/* ---------- 選手交代・リベロ ---------- */
+.libchk {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 14px; font-weight: 800; color: var(--ac);
+  padding: 0 6px; min-height: 44px; cursor: pointer;
+}
+.libchk input { width: 20px; height: 20px; margin: 0; }
+
+/* リベロ選手の目印 */
+.players button.lib { border-color: var(--ac); border-width: 2px; }
+.lib-badge {
+  display: inline-block; font-size: 11px; font-weight: 800;
+  background: var(--ac); color: #fff; border-radius: 4px;
+  padding: 1px 4px; margin-right: 3px; vertical-align: middle;
+}
+
+/* 交代ダイアログ */
+.rcourt button {
+  position: relative; min-height: 58px; padding: 14px 4px 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.rcourt button small { position: absolute; left: 7px; top: 3px; font-size: 12px; color: var(--mu); }
+.rcourt button.sel small { color: #fff; }
+.rcourt button:disabled { opacity: 0.35; }
+
+.sub-bench { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.sub-bench button { min-height: 48px; font-size: 16px; padding: 0 12px; }
+.sub-bench button:disabled { opacity: 0.35; }
+.sub-bench button.lib { border-color: var(--ac); border-width: 2px; }
+.quick-lib { margin-bottom: 10px; background: var(--bg); border-color: var(--ac); color: var(--ac); font-weight: 800; }
