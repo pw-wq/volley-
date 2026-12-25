@@ -1,4 +1,4 @@
-const CACHE = "volley-v12";
+const CACHE = "volley-v13";
 const FILES = ["./", "./index.html", "./style.css", "./app.js", "./manifest.json",
                "./icon-192.png", "./icon-512.png"];
 
